@@ -16,7 +16,6 @@ export const config = {
   adminTriggerKey: (process.env.ADMIN_TRIGGER_KEY || '').trim(),
   gasWebappUrl: (process.env.GAS_WEBAPP_URL || '').trim(),
   gasTriggerSecret: (process.env.GAS_TRIGGER_SECRET || '').trim(),
-  redisUrl: (process.env.REDIS_URL || '').trim(),
   cacheTtlSeconds: Number(process.env.CACHE_TTL_SECONDS || 21600), // 6 hours
   cacheMaxEntries: Number(process.env.CACHE_MAX_ENTRIES || 300),
   runCheckIntervalMs: Number(process.env.RUN_CHECK_INTERVAL_MS || 300000), // 5 min

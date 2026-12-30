@@ -16,7 +16,7 @@ test('canonicalize sorts keys and arrays deterministically', () => {
 });
 
 test('CacheStore handles get/set/flush with O(1) version bump', async () => {
-  const store = new CacheStore({ ttlSeconds: 60, maxEntries: 10, redisUrl: '' });
+  const store = new CacheStore({ ttlSeconds: 60, maxEntries: 10 });
   const key1 = store.makeKey('kpis', { start_date: '2026-12-28', end_date: '2026-12-28' });
   assert.equal(await store.get(key1), undefined);
   await store.set(key1, { total_breaches: 18539 });

@@ -1,16 +1,12 @@
 import { LRUCache } from 'lru-cache';
-import Redis from 'ioredis';
 import { config } from './config.js';
 
 /**
- * Unified cache adapter:
- *  - Default: fast in-memory LRU cache (zero extra infra, ideal for single Render Free instance)
- *  - Optional: Upstash Free Redis when REDIS_URL is configured
- *
+ * In-memory LRU cache (zero extra infra, ideal for single Render Free instance).
  * Uses O(1) version-key invalidation so flushing after daily GAS ingestion is instant.
  */
 export class CacheStore {
-  constructor({ ttlSeconds, maxEntries, redisUrl }) {
+  constructor({ ttlSeconds, maxEntries }) {
     this.ttlMs = ttlSeconds * 1000;
     this.ttlSeconds = ttlSeconds;
     this.version = 1;
@@ -18,35 +14,12 @@ export class CacheStore {
     this.lastRunCheckAt = 0;
     this.hits = 0;
     this.misses = 0;
+    this.mode = 'memory';
 
     this.lru = new LRUCache({
       max: maxEntries,
       ttl: this.ttlMs,
     });
-
-    this.redis = null;
-    this.mode = 'memory';
-    if (redisUrl) {
-      try {
-        this.redis = new Redis(redisUrl, {
-          maxRetriesPerRequest: 2,
-          lazyConnect: true,
-          enableOfflineQueue: false,
-        });
-        this.redis.on('error', (err) => {
-          console.warn('[cache] Redis error, falling back to memory:', err.message);
-        });
-        this.redis.connect().then(() => {
-          this.mode = 'redis';
-          console.log('[cache] Connected to Redis');
-        }).catch((err) => {
-          console.warn('[cache] Redis connect failed, using memory LRU:', err.message);
-          this.redis = null;
-        });
-      } catch (err) {
-        console.warn('[cache] Redis init failed, using memory LRU:', err.message);
-      }
-    }
   }
 
   makeKey(prefix, params) {
@@ -55,17 +28,6 @@ export class CacheStore {
   }
 
   async get(key) {
-    if (this.redis && this.mode === 'redis') {
-      try {
-        const raw = await this.redis.get(key);
-        if (raw !== null) {
-          this.hits++;
-          return JSON.parse(raw);
-        }
-      } catch (err) {
-        console.warn('[cache] Redis get failed:', err.message);
-      }
-    }
     const mem = this.lru.get(key);
     if (mem !== undefined) {
       this.hits++;
@@ -77,13 +39,6 @@ export class CacheStore {
 
   async set(key, value) {
     this.lru.set(key, value);
-    if (this.redis && this.mode === 'redis') {
-      try {
-        await this.redis.set(key, JSON.stringify(value), 'EX', this.ttlSeconds);
-      } catch (err) {
-        console.warn('[cache] Redis set failed:', err.message);
-      }
-    }
   }
 
   flush(reason = 'manual') {
@@ -136,5 +91,4 @@ export function canonicalize(obj) {
 export const cache = new CacheStore({
   ttlSeconds: config.cacheTtlSeconds,
   maxEntries: config.cacheMaxEntries,
-  redisUrl: config.redisUrl,
 });
