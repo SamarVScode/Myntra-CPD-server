@@ -1,13 +1,15 @@
-﻿services:
+services:
   - type: web
-    name: cpd-breach-api
-    runtime: node
+    name: myntra-cpd-server
+    runtime: python
     plan: free
-    buildCommand: npm install --omit=dev
-    startCommand: npm start
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
     autoDeploy: true
     envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
       - key: NODE_ENV
         value: production
       - key: SUPABASE_URL
