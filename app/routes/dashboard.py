@@ -1,3 +1,4 @@
+import asyncio
 from typing import Any, Awaitable, Callable
 
 from fastapi import APIRouter, HTTPException, Query, Response
@@ -87,6 +88,42 @@ def make_dashboard_router(cache) -> APIRouter:
         return await _with_cache(
             cache, response, "trend", key_p, lambda: supabase.rpc("get_daily_trend", rpc_p)
         )
+
+    @r.get("/zone-trend")
+    async def get_zone_trend(
+        response: Response,
+        start_date: str = Query(...),
+        end_date: str = Query(...),
+        zones: str | None = None,
+        mensa_cls: str | None = None,
+        mensa_als: str | None = None,
+        source_dcs: str | None = None,
+        dc_codes: str | None = None,
+        statuses: str | None = None,
+    ):
+        """Daily trend pivoted by Zone (reuses get_daily_trend in parallel — zero SQL changes)."""
+        key_p, rpc_p = build_filter_params(
+            start_date, end_date, zones, mensa_cls, mensa_als, source_dcs, dc_codes, statuses
+        )
+        selected_zones = key_p["zones"] or ["North", "South", "West", "East"]
+
+        async def _fetch_pivoted():
+            async def _fetch_one(z: str):
+                p = {**rpc_p, "p_zones": [z]}
+                rows = await supabase.rpc("get_daily_trend", p)
+                return z, (rows or [])
+
+            results = await asyncio.gather(*[_fetch_one(z) for z in selected_zones])
+            by_date: dict[str, dict[str, Any]] = {}
+            for z, rows in results:
+                for row in rows:
+                    d = row["report_date"]
+                    if d not in by_date:
+                        by_date[d] = {"report_date": d, "North": 0, "South": 0, "West": 0, "East": 0}
+                    by_date[d][z] = int(row.get("total_breaches", 0) or 0)
+            return [by_date[d] for d in sorted(by_date.keys())]
+
+        return await _with_cache(cache, response, "zone-trend", key_p, _fetch_pivoted)
 
     @r.get("/hubs")
     async def get_hubs(
