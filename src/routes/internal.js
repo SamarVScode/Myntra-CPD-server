@@ -3,7 +3,7 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { cache } from '../cache.js';
 import { config } from '../config.js';
-import { triggerIngestSchema, assertValidDateWindow } from '../validate.js';
+import { triggerIngestSchema } from '../validate.js';
 
 const router = Router();
 
@@ -83,17 +83,6 @@ router.post('/trigger-ingest', ingestLimiter, async (req, res, next) => {
     }
 
     const parsed = triggerIngestSchema.parse(req.body || {});
-    if (parsed.action === 'backfill') {
-      assertValidDateWindow(parsed.start_date, parsed.end_date);
-      const days =
-        Math.round(
-          (new Date(parsed.end_date + 'T00:00:00Z') - new Date(parsed.start_date + 'T00:00:00Z')) /
-            86400000
-        ) + 1;
-      if (days > 60) {
-        return res.status(400).json({ error: 'Backfill range cannot exceed 60 days' });
-      }
-    }
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 90000); // 90s for large sheet reads

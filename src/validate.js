@@ -37,10 +37,8 @@ export const dateRangeSchema = z.object({
 
 export const triggerIngestSchema = z
   .object({
-    action: z.enum(['today', 'date', 'backfill']).default('date'),
+    action: z.enum(['today', 'date']).default('date'),
     date: z.string().regex(ISO_DATE, 'date must be YYYY-MM-DD').optional(),
-    start_date: z.string().regex(ISO_DATE, 'start_date must be YYYY-MM-DD').optional(),
-    end_date: z.string().regex(ISO_DATE, 'end_date must be YYYY-MM-DD').optional(),
     force: z.boolean().optional().default(true),
   })
   .superRefine((val, ctx) => {
@@ -50,15 +48,6 @@ export const triggerIngestSchema = z
         path: ['date'],
         message: 'date is required when action is "date"',
       });
-    }
-    if (val.action === 'backfill') {
-      if (!val.start_date || !val.end_date) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['start_date'],
-          message: 'start_date and end_date are required when action is "backfill"',
-        });
-      }
     }
   });
 

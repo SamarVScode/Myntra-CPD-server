@@ -60,7 +60,7 @@ test('assertValidDateWindow rejects inverted or >120 day ranges', () => {
   assert.throws(() => assertValidDateWindow('2026-01-01', '2026-12-28'));
 });
 
-test('triggerIngestSchema validates today, date, and backfill payloads', () => {
+test('triggerIngestSchema validates today and date payloads', () => {
   assert.deepEqual(triggerIngestSchema.parse({ action: 'today', force: false }), {
     action: 'today',
     force: false,
@@ -70,13 +70,5 @@ test('triggerIngestSchema validates today, date, and backfill payloads', () => {
     true
   );
   assert.throws(() => triggerIngestSchema.parse({ action: 'date' }));
-  assert.throws(() => triggerIngestSchema.parse({ action: 'backfill', start_date: '2026-12-01' }));
-  assert.equal(
-    triggerIngestSchema.parse({
-      action: 'backfill',
-      start_date: '2026-12-01',
-      end_date: '2026-12-28',
-    }).action,
-    'backfill'
-  );
+  assert.throws(() => triggerIngestSchema.parse({ action: 'backfill', start_date: '2026-12-01', end_date: '2026-12-28' }));
 });
