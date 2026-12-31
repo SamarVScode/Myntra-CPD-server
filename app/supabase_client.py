@@ -11,7 +11,10 @@ class SupabaseError(RuntimeError):
 
 
 class SupabaseClient:
-    """Lightweight async PostgREST RPC client (zero heavy SDK overhead)."""
+    """
+    Lightweight async PostgREST RPC client with warm HTTP keep-alive connection pooling.
+    Reusing TLS sockets speeds up parallel RPC fan-outs inside composite endpoints.
+    """
 
     def __init__(self) -> None:
         self._client: httpx.AsyncClient | None = None
@@ -26,6 +29,7 @@ class SupabaseClient:
                     "Content-Type": "application/json",
                 },
                 timeout=httpx.Timeout(30.0, connect=10.0),
+                limits=httpx.Limits(max_keepalive_connections=20, max_connections=40, keepalive_expiry=60.0),
             )
         return self._client
 
